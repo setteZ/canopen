@@ -543,8 +543,17 @@ class PdoMap:
             raise ValueError("A valid transmission period has not been given")
         logger.info("Starting %s with a period of %s seconds", self.name, self.period)
 
+        availables_callbacks = len(self.callbacks)
+        if availables_callbacks:
+            modifier_callback = self.callbacks[0]
+            if availables_callbacks > 1:
+                logger.debug("%i callbacks available, only the first one has been used",
+                             availables_callbacks)
+        else:
+            modifier_callback = None
+
         self._task = self.pdo_node.network.send_periodic(
-            self.cob_id, self.data, self.period)
+            self.cob_id, self.data, self.period, modifier_callback=modifier_callback)
 
     def stop(self) -> None:
         """Stop transmission."""

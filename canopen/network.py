@@ -210,7 +210,8 @@ class Network(MutableMapping):
         self.check()
 
     def send_periodic(
-        self, can_id: int, data: bytes, period: float, remote: bool = False
+        self, can_id: int, data: bytes, period: float, remote: bool = False,
+        modifier_callback: Optional[Callable] = None,
     ) -> PeriodicMessageTask:
         """Start sending a message periodically.
 
@@ -226,7 +227,7 @@ class Network(MutableMapping):
         :return:
             An task object with a ``.stop()`` method to stop the transmission
         """
-        return PeriodicMessageTask(can_id, data, period, self.bus, remote)
+        return PeriodicMessageTask(can_id, data, period, self.bus, remote, modifier_callback)
 
     def notify(self, can_id: int, data: bytearray, timestamp: float) -> None:
         """Feed incoming message to this library.
@@ -309,6 +310,7 @@ class PeriodicMessageTask:
         period: float,
         bus,
         remote: bool = False,
+        modifier_callback: Optional[Callable] = None,
     ):
         """
         :param can_id:
@@ -319,16 +321,21 @@ class PeriodicMessageTask:
             Seconds between each message
         :param can.BusABC bus:
             python-can bus to use for transmission
+        :param modifier_callback:
+            Function which should be used to modify each message's data before
+            sending. The callback modifies the :attr:`~can.Message.data` of the
+            message and returns ``None``.
         """
         self.bus = bus
         self.period = period
         self.msg = can.Message(is_extended_id=can_id > 0x7FF,
                                arbitration_id=can_id,
                                data=data, is_remote_frame=remote)
-        self._start()
+        self._start(modifier_callback)
 
-    def _start(self):
-        self._task = self.bus.send_periodic(self.msg, self.period)
+    def _start(self, modifier_callback: Optional[Callable] = None):
+        self._task = self.bus.send_periodic(self.msg, self.period,
+                                            modifier_callback=modifier_callback)
 
     def stop(self):
         """Stop transmission"""
